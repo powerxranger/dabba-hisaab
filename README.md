@@ -10,7 +10,7 @@ A tiffin aunty's phone buzzes all morning: _"aaj 3 tiffin"_, _"kal band"_, _"Sun
 
 > **Live demo:** [https://dabba-hisaab.vercel.app](https://dabba-hisaab.vercel.app) — open on Chrome/Edge, allow the mic, no login needed.
 > **Code:** [https://github.com/powerxranger/dabba-hisaab](https://github.com/powerxranger/dabba-hisaab)
-> **Video (under 5 min):** _pending real-person test._
+> **Video:** optional — the working live link above is the demo. A short real-person recording can be added later.
 > **Short submission note:** [NOTES.md](NOTES.md)
 > **Prompt / language notes:** [docs/PROMPT.md](docs/PROMPT.md)
 
@@ -158,7 +158,7 @@ Key design choices:
 
 - A **real person other than the builder** using it with a real microphone, ideally an actual tiffin-service operator or a family member who runs a food business. Hinglish recognition accuracy, accent, echo/background noise and first-time confusion are browser- and room-dependent and were not judged by a human here.
 - Live LLM calls (no provider key with available credit was set up while building). The mapping and failure fallback are unit-tested; the network call still needs a smoke test with a real key. The live demo currently runs on the deterministic local parser.
-- A recorded under-5-minute video with a real person other than the builder.
+- Optional: a short recording of the real person using it (the live link is already provided, which the brief allows in place of a video).
 
 ## Trade-offs and deliberately left out
 

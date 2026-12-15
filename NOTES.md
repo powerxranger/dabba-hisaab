@@ -3,7 +3,7 @@
 **Links**
 
 - Live demo: **https://dabba-hisaab.vercel.app** (Chrome/Edge, allow mic; text box works too)
-- Video (under 5 min, real person using it): _[ADD VIDEO URL — to record]_
+- Video: _optional — the live link above is the working demo; add a short recording if a real tester is available._
 - Code, prompts and configs: **https://github.com/powerxranger/dabba-hisaab**
 - This note: `NOTES.md` in the repo
 
