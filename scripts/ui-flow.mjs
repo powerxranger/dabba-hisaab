@@ -1,0 +1,153 @@
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+fs.mkdirSync('screenshots', { recursive: true });
+await fetch('http://localhost:8787/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+
+const executablePath = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const browser = await chromium.launch({
+  executablePath,
+  headless: true,
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+});
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+const errors = [];
+page.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+});
+page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+
+async function sendText(text) {
+  const input = page.locator('.type-input');
+  await input.fill(text);
+  await input.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('.mic-button')?.classList.contains('is-busy'), null, { timeout: 10000 });
+  await page.waitForFunction(() => !document.querySelector('.msg-pending'), null, { timeout: 10000 });
+  await page.waitForTimeout(250);
+}
+
+async function lastAgentText() {
+  return page.locator('.msg-agent .bubble').last().innerText();
+}
+
+await page.goto('http://localhost:8787/', { waitUntil: 'networkidle' });
+await page.waitForSelector('.voice-card');
+await page.waitForTimeout(700);
+
+// 1. Query flow via text input
+await sendText('कल कितने टिफिन बनाने हैं?');
+assert.equal(await page.locator('.result-card.kind-summary').count(), 1);
+const summaryText = await page.locator('.result-card.kind-summary').last().innerText();
+assert.match(summaryText, /Lunch|लंच/);
+assert.match(summaryText, /9/);
+await page.screenshot({ path: 'screenshots/10-summary.png', fullPage: false });
+console.log('summary ok:', summaryText.split('\n').slice(0, 3).join(' | '));
+
+// 2. Payment: text -> confirm -> receipt
+await sendText('शर्मा जी ने 500 रुपये दिए');
+await page.waitForSelector('.chip-confirm');
+assert.match(await lastAgentText(), /2,110/);
+await page.screenshot({ path: 'screenshots/11-payment-confirm.png', fullPage: false });
+await page.locator('.chip-confirm').click();
+await page.waitForSelector('.result-card.kind-receipt');
+await page.waitForFunction(() => !document.querySelector('.chip-confirm'), null, { timeout: 10000 });
+await page.waitForTimeout(500);
+const stats1 = await page.locator('.stat').allInnerTexts();
+assert.match(stats1[2], /500/);
+assert.match(await page.locator('.result-card.kind-receipt').last().innerText(), /1,610/);
+console.log('payment ok:', (await page.locator('.result-card.kind-receipt').last().innerText()).replace(/\n+/g, ' | ').slice(0, 140));
+
+// 3. Missing qty via chips
+await sendText('गुप्ता जी के extra tiffin');
+const qtyChips = await page.locator('.suggest-wrap .chip').allInnerTexts();
+assert.deepEqual(qtyChips.map((x) => x.trim()), ['1', '2', '3']);
+await page.locator('.suggest-wrap .chip', { hasText: /^2$/ }).click();
+await page.waitForSelector('.chip-confirm');
+assert.match(await lastAgentText(), /2 एक्स्ट्रा/);
+await page.locator('.chip-confirm').click();
+await page.waitForSelector('.result-card.kind-receipt');
+await page.waitForFunction(() => !document.querySelector('.chip-confirm'), null, { timeout: 10000 });
+await page.waitForTimeout(500);
+assert.match(await page.locator('.stat').first().innerText(), /19/); // 17 + 2 extra (today dinner)
+console.log('extra ok, total tiffins now 19');
+
+// 4. Switch to English and query
+await page.locator('.lang-toggle button').nth(1).click();
+await page.waitForTimeout(300);
+assert.equal(await page.locator('h2.section-title').first().innerText(), 'How many tiffin today?');
+await sendText('Aaj ka hisaab');
+assert.equal(await page.locator('.result-card.kind-summary').count(), 2);
+const enSummary = await page.locator('.result-card.kind-summary').last().innerText();
+assert.match(enSummary, /Lunch/);
+assert.match(enSummary, /19/);
+await page.screenshot({ path: 'screenshots/12-english.png', fullPage: false });
+console.log('english ok:', (await lastAgentText()).slice(0, 150));
+
+// 5. Add customer modal (starting tomorrow)
+await page.locator('.customers-section .btn-primary').click();
+await page.waitForSelector('.modal');
+await page.screenshot({ path: 'screenshots/13-add-modal.png', fullPage: false });
+const fields = page.locator('.modal-form > .field');
+await fields.nth(0).locator('input').fill('Sunita aunty');
+await fields.nth(1).locator('input').fill('सुनीता आंटी');
+const row = page.locator('.modal-form .field-row .field');
+await row.nth(0).locator('input').fill('75');
+await row.nth(1).locator('input').fill('2');
+await row.nth(2).locator('input').fill('0');
+await page.locator('.start-toggle button').nth(1).click(); // tomorrow
+await page.locator('.modal-actions .btn-primary').click();
+await page.waitForSelector('.modal', { state: 'detached', timeout: 8000 });
+await page.waitForSelector('.toast');
+assert.match(await page.locator('.toast').innerText(), /added|जुड़/);
+await page.waitForTimeout(600);
+const cards = await page.locator('.customer-card').allInnerTexts();
+assert.ok(cards.some((t) => t.includes('Sunita aunty') && t.includes('₹0') && t.includes('Clear')));
+await page.screenshot({ path: 'screenshots/14-added.png', fullPage: false });
+console.log('add customer ok, cards:', cards.length);
+
+// New customer is addressable by voice/text immediately (in Hindi)
+await page.locator('.lang-toggle button').nth(0).click();
+await page.waitForTimeout(250);
+await sendText('सुनीता आंटी का कल लंच बंद कर दो');
+await page.waitForSelector('.chip-confirm');
+assert.match(await lastAgentText(), /सुनीता आंटी/);
+assert.match(await lastAgentText(), /कल/);
+await page.locator('.chip-confirm').click();
+await page.waitForSelector('.result-card.kind-receipt');
+await page.waitForFunction(() => !document.querySelector('.chip-confirm'), null, { timeout: 10000 });
+console.log('new customer voice-flow ok');
+
+// 6. Mic button click: starts listening then stop/error without crashing
+const micBtn = page.locator('.mic-button');
+assert.equal(await micBtn.isDisabled(), false);
+await micBtn.click();
+await page.waitForTimeout(1600);
+const liveBarCount = await page.locator('.live-bar').count();
+const statusAfterMic = await page.locator('.status-pill').innerText();
+await page.screenshot({ path: 'screenshots/15-listening.png', fullPage: false });
+if (liveBarCount > 0) {
+  await page.locator('.mic-button').click();
+  await page.waitForTimeout(1200);
+}
+console.log('mic click state:', { liveBarCount, statusAfterMic, error: (await page.locator('.voice-error').count()) ? await page.locator('.voice-error').innerText() : null });
+// Clear any mic error bubble from the chat isn't needed; take reset from header.
+
+// 7. Reset demo (two taps) resets data, chat, stage
+await page.locator('.reset-btn').click();
+assert.match(await page.locator('.reset-btn').innerText(), /पक्का/);
+await page.locator('.reset-btn').click();
+await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 8, null, { timeout: 10000 });
+await page.waitForTimeout(800);
+assert.equal(await page.locator('.msg').count(), 1); // only greeting
+assert.equal(await page.locator('.result-card').count(), 0);
+assert.match(await page.locator('.stat').first().innerText(), /17/);
+assert.equal(await page.locator('.chip-confirm').count(), 0);
+await page.screenshot({ path: 'screenshots/16-after-reset.png', fullPage: false });
+console.log('reset ok');
+
+console.log('errors:', errors);
+assert.equal(errors.length, 0);
+await browser.close();
+console.log('ALL UI FLOWS PASSED');
