@@ -1,4 +1,4 @@
-import type { Meal } from '../shared/types';
+import type { Meal } from '../shared/types.js';
 
 export const TZ = 'Asia/Kolkata';
 

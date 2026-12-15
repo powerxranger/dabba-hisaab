@@ -1,4 +1,4 @@
-import type { CustomerRecord, IntentName, ParsedIntent } from '../../shared/types';
+import type { CustomerRecord, IntentName, ParsedIntent } from '../../shared/types.js';
 import {
   classifyYesNo,
   cleanText,
@@ -14,7 +14,7 @@ import {
   parseMeal,
   tokensOf,
   type NumberHit,
-} from './normalize';
+} from './normalize.js';
 
 export interface LocalContext {
   customers: CustomerRecord[];

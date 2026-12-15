@@ -8,7 +8,8 @@ A tiffin aunty's phone buzzes all morning: _"aaj 3 tiffin"_, _"kal band"_, _"Sun
 - **who owes what** (running khata, payments, reversals),
 - a searchable log with reference codes (e.g. `DH-1009`).
 
-> **Live demo:** _not deployed yet — see [Run it locally](#run-it-locally) below._
+> **Live demo:** [https://dabba-hisaab.vercel.app](https://dabba-hisaab.vercel.app) — open on Chrome/Edge, allow the mic, no login needed.
+> **Code:** [https://github.com/powerxranger/dabba-hisaab](https://github.com/powerxranger/dabba-hisaab)
 > **Video (under 5 min):** _pending real-person test._
 > **Short submission note:** [NOTES.md](NOTES.md)
 > **Prompt / language notes:** [docs/PROMPT.md](docs/PROMPT.md)
@@ -75,7 +76,7 @@ npm run dev      # Vite at http://localhost:5173 (proxies /api to :8787)
 Tests:
 
 ```bash
-npm test         # 94 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping
+npm test         # 96 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping, sql.js snapshot adapter
 ```
 
 Optional UI smoke flow (requires a running server on :8787 and Microsoft Edge; edit `executablePath` in the script if needed):
@@ -149,15 +150,15 @@ Key design choices:
 
 **Automated and checked in this build**
 
-- 94 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections (including "4 nahi 3"), meal/day changes, count queries, balances, adding customers with today/tomorrow starts, and LLM JSON mapping.
-- Scripted Edge browser flows via Playwright: text → confirm → receipt, payment, missing-quantity chips, English mode, add customer modal (starting tomorrow → ₹0 due, addressable by Devanagari name), demo reset, no console errors, desktop and mobile layouts.
+- 96 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections (including "4 nahi 3"), meal/day changes, count queries, balances, adding customers with today/tomorrow starts, LLM JSON mapping, and the sql.js snapshot adapter used on Vercel.
+- Scripted Edge browser flows via Playwright — run against **both** localhost and the production URL `https://dabba-hisaab.vercel.app`: text → confirm → receipt, payment, missing-quantity chips, English mode, add customer modal (starting tomorrow → ₹0 due, addressable by Devanagari name), demo reset, no console errors, desktop and mobile layouts. On the live URL this also exercises persistence across separate serverless requests via Vercel Blob.
 - The mic button starts browser speech recognition, live interim text renders, stopping sends the transcript through the same turn API, and replies are spoken through `speechSynthesis` (checked in headless Edge with a fake media device).
 
 **Not yet verified — do this before submitting**
 
 - A **real person other than the builder** using it with a real microphone, ideally an actual tiffin-service operator or a family member who runs a food business. Hinglish recognition accuracy, accent, echo/background noise and first-time confusion are browser- and room-dependent and were not judged by a human here.
-- Live LLM calls (no provider key was available while building). The mapping and failure fallback are unit-tested; the network call still needs a smoke test with a real key.
-- A stable public hosting URL and a recorded under-5-minute video.
+- Live LLM calls (no provider key with available credit was set up while building). The mapping and failure fallback are unit-tested; the network call still needs a smoke test with a real key. The live demo currently runs on the deterministic local parser.
+- A recorded under-5-minute video with a real person other than the builder.
 
 ## Trade-offs and deliberately left out
 
@@ -192,18 +193,25 @@ server/
     normalize.ts    cleaning, numbers, dates, meals, customer matching, yes/no
     local.ts        deterministic Hinglish intent parser
     llm.ts          optional OpenAI/Gemini JSON interpreter + mapping + prompt
-  *.test.ts         94 vitest tests
+  *.test.ts         96 vitest tests
 shared/types.ts     shared request/response/dashboard types
 src/                React UI (App, VoicePanel, Dashboard, CustomersSection, AddCustomerModal, useSpeech)
 docs/PROMPT.md      prompt, rules and fallback explanation
 docs/screenshots/   README images
-scripts/ui-flow.mjs optional Playwright smoke flow
+api/                Vercel function entry points (turn, dashboard, health, customers, reset)
+server/sqljs-db.ts  same Db interface on sql.js (WASM SQLite) for Vercel
+server/vercel-store.ts  private Vercel Blob snapshot load/save
+server/vercel.ts    shared Vercel request handler
+vercel.json         Vercel build + function config (includes sql-wasm.wasm)
+scripts/ui-flow.mjs optional Playwright smoke flow (set BASE_URL to test production)
 Dockerfile, render.yaml, .env.example
 ```
 
 ## Deployment notes
 
-`Dockerfile` builds the app and serves API + static files on port `8787`; `render.yaml` is an optional Render blueprint. SQLite lives at `/app/data/dabba.sqlite` inside the container. On an ephemeral filesystem, data (including sessions mid-confirmation) resets on restart/redeploy — mount a persistent disk at `/app/data`, or swap the `server/db.ts` adapter for a hosted database, before using it for real. No secrets are baked into the image; optional provider keys come from environment variables.
+**Current live deployment — Vercel.** The React app is static on Vercel's CDN; each `/api/*` route is a Node function. Because Vercel functions have no shared disk, the function deployment loads the newest SQLite snapshot from a private **Vercel Blob** store (`ledger/*.sqlite`), runs the same domain/conversation code on `sql.js` (SQLite WASM), and — before responding to any mutating endpoint — writes a new immutable snapshot and deletes old ones. Blob access is server-side only (`BLOB_READ_WRITE_TOKEN` + OIDC in Vercel env). This is a single-operator store: two people writing at the exact same moment can overwrite each other (last snapshot wins); a real multi-user pilot needs a transactional hosted database. The live demo has no auth, so treat it as a shared demo.
+
+**Single-process / Docker.** `Dockerfile` builds the app and serves API + static files on port `8787` using local `node:sqlite` at `/app/data/dabba.sqlite`; `render.yaml` is an optional Render blueprint. On an ephemeral filesystem, data (including sessions mid-confirmation) resets on restart/redeploy — mount a persistent disk at `/app/data`, or swap the `server/db.ts` adapter for a hosted database, before using it for real. No secrets are baked into the image; optional provider keys come from environment variables.
 
 ## AI tools and credits
 

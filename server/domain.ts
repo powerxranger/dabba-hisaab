@@ -12,7 +12,7 @@ import type {
   MealChangeView,
   NewCustomerInput,
   ResultCard,
-} from '../shared/types';
+} from '../shared/types.js';
 import {
   getCustomer,
   getLedgerByDraftId,
@@ -24,8 +24,8 @@ import {
   type LedgerRow,
   type OverrideRow,
   type PaymentRow,
-} from './db';
-import * as T from './time';
+} from './db.js';
+import * as T from './time.js';
 
 export const MAX_EXTRA_QTY = 20;
 export const MAX_PAYMENT = 1_000_000;

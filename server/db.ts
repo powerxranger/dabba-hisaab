@@ -1,8 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CustomerRecord, Meal } from '../shared/types';
-import { addDays, dateShort, formatRupeesSpeech, istIso, istToday, MEAL_LABEL_HI } from './time';
+import type { CustomerRecord, Meal } from '../shared/types.js';
+import { addDays, dateShort, formatRupeesSpeech, istIso, istToday, MEAL_LABEL_HI } from './time.js';
 
 export interface Stmt {
   run(...params: SQLInputValue[]): { changes: number; lastInsertRowid: number };
@@ -87,7 +87,7 @@ export function referenceForId(id: number): string {
   return `DH-${1000 + id}`;
 }
 
-const SCHEMA = `
+export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS customers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -149,7 +149,7 @@ export function createDb(filePath: string): Db {
   const raw = new DatabaseSync(filePath);
   raw.exec('PRAGMA journal_mode = WAL');
   raw.exec('PRAGMA foreign_keys = ON');
-  raw.exec(SCHEMA);
+  raw.exec(SCHEMA_SQL);
   return {
     prepare(sql: string): Stmt {
       const stmt = raw.prepare(sql);

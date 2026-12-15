@@ -1,15 +1,21 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NewCustomerInput, TurnRequest } from '../shared/types';
-import { getLlmMode } from './nlu/llm';
-import { addCustomer, customerView, dashboardData } from './domain';
-import { handleTurn } from './conversation';
-import { resetDemo, type Db } from './db';
+import type { NewCustomerInput, TurnRequest } from '../shared/types.js';
+import { getLlmMode } from './nlu/llm.js';
+import { addCustomer, customerView, dashboardData } from './domain.js';
+import { handleTurn } from './conversation.js';
+import { resetDemo, type Db } from './db.js';
 
 export interface AppOptions {
   now?: () => Date;
   serveStatic?: boolean;
+  /**
+   * Called after any endpoint mutates the database and BEFORE its response is
+   * sent. Serverless deployments use this to persist a snapshot; if it throws,
+   * the client gets an error instead of a success response.
+   */
+  onChange?: () => Promise<void>;
 }
 
 function sanitizeText(input: unknown, maxLen = 1500): string {
@@ -57,6 +63,18 @@ export function createApp(db: Db, options: AppOptions = {}): express.Express {
     next();
   });
 
+  async function persistOrFail(res: express.Response): Promise<boolean> {
+    if (!options.onChange) return true;
+    try {
+      await options.onChange();
+      return true;
+    } catch (err) {
+      console.error('[persist] failed to save snapshot:', err);
+      res.status(500).json({ error: 'persist_failed' });
+      return false;
+    }
+  }
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, llm: getLlmMode(), now: nowFn().toISOString() });
   });
@@ -85,6 +103,7 @@ export function createApp(db: Db, options: AppOptions = {}): express.Express {
     try {
       const lang = body.lang === 'en' ? 'en' : 'hi';
       const response = await handleTurn(db, { sessionId, text, lang }, { now: nowFn() });
+      if (!(await persistOrFail(res))) return;
       res.json(response);
     } catch (err) {
       console.error('[turn] unexpected error:', err);
@@ -92,7 +111,7 @@ export function createApp(db: Db, options: AppOptions = {}): express.Express {
     }
   });
 
-  app.post('/api/customers', (req, res) => {
+  app.post('/api/customers', async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const input: NewCustomerInput = {
       name: sanitizeText(body.name, 60),
@@ -107,6 +126,7 @@ export function createApp(db: Db, options: AppOptions = {}): express.Express {
       res.status(400).json({ error: result.error });
       return;
     }
+    if (!(await persistOrFail(res))) return;
     const today = dashboardData(db, nowFn(), getLlmMode()).today;
     res.status(201).json({
       customer: customerView(db, result.customer, today),
@@ -114,8 +134,9 @@ export function createApp(db: Db, options: AppOptions = {}): express.Express {
     });
   });
 
-  app.post('/api/reset', (_req, res) => {
+  app.post('/api/reset', async (_req, res) => {
     resetDemo(db, nowFn());
+    if (!(await persistOrFail(res))) return;
     res.json({ ok: true, dashboard: dashboardData(db, nowFn(), getLlmMode()) });
   });
 

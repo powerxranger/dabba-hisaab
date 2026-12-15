@@ -1,0 +1,13 @@
+.git
+data
+screenshots
+tmp
+docs
+scripts
+*.log
+.env
+.env.*
+!.env.example
+render.yaml
+Dockerfile
+.dockerignore

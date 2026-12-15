@@ -13,3 +13,7 @@ test-results/
 
 /screenshots/
 /tmp/
+.vercel
+.env*
+.vercel
+

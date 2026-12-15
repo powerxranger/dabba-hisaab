@@ -11,12 +11,12 @@ import type {
   Suggestion,
   TurnRequest,
   TurnResponse,
-} from '../shared/types';
+} from '../shared/types.js';
 import {
   getCustomer,
   listCustomers,
   type Db,
-} from './db';
+} from './db.js';
 import {
   commitDraft,
   computeBalance,
@@ -26,9 +26,9 @@ import {
   prepareDraft,
   randomDraftId,
   type PrepareOutcome,
-} from './domain';
-import { parseLocal } from './nlu/local';
-import { getLlmMode, parseWithLlm } from './nlu/llm';
+} from './domain.js';
+import { parseLocal } from './nlu/local.js';
+import { getLlmMode, parseWithLlm } from './nlu/llm.js';
 import {
   classifyYesNo,
   cleanText,
@@ -38,8 +38,8 @@ import {
   integerHits,
   matchCustomer,
   type CustomerMention,
-} from './nlu/normalize';
-import * as T from './time';
+} from './nlu/normalize.js';
+import * as T from './time.js';
 
 type WriteIntent = 'skip' | 'unskip' | 'add_extra' | 'remove_extra' | 'payment' | 'reverse_payment';
 type PendingName = WriteIntent | 'customer_balance';

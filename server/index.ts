@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import path from 'node:path';
-import { createApp } from './app';
-import { createDb, ensureSeeded } from './db';
+import { createApp } from './app.js';
+import { createDb, ensureSeeded } from './db.js';
 
 const port = Number(process.env.PORT) || 8787;
 const dbPath = process.env.DATABASE_PATH

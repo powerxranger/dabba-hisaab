@@ -2,10 +2,10 @@
 
 **Links**
 
-- Live demo: _[ADD PUBLIC URL — not deployed yet]_
+- Live demo: **https://dabba-hisaab.vercel.app** (Chrome/Edge, allow mic; text box works too)
 - Video (under 5 min, real person using it): _[ADD VIDEO URL — to record]_
-- Code, prompts and configs: _[ADD GITHUB URL]_
-- This note: `NOTES.md` in the repo / _[optional public doc URL]_
+- Code, prompts and configs: **https://github.com/powerxranger/dabba-hisaab**
+- This note: `NOTES.md` in the repo
 
 ---
 
@@ -21,8 +21,9 @@ I picked this over a hostel-mess or restaurant bot because the operator is both 
 - Every write goes through **prepare → spoken readback → explicit yes → commit**. The readback is computed from server-side data (customer, resolved date/meal, quantities, rupee effect). If the commit fails, the UI shows an error card and no receipt; nothing is half-saved.
 - Lunch/dinner defaults in IST (11:00 / 18:00 cutoffs, 16:00 evening switch), with the resolved date and meal always read back.
 - Dashboard: today's tiffin count by meal, off/extra names, total dues, payments collected today, recent ledger with reference codes, customer balances, reset demo.
-- Works without any API key using a deterministic local parser; optional Gemini/OpenAI interpretation is wired for freer phrasing and falls back safely.
-- 94 automated tests + scripted Edge browser flows pass.
+- Works without any API key using a deterministic local parser; optional Gemini/OpenAI interpretation is wired for freer phrasing and falls back safely. The live demo currently runs on the local parser because no funded LLM key was available.
+- Hosted at **https://dabba-hisaab.vercel.app** (Vercel functions + private Vercel Blob snapshots via a sql.js SQLite adapter) and at **https://github.com/powerxranger/dabba-hisaab**.
+- 96 automated tests + scripted Edge browser flows pass on localhost and against the live Vercel URL.
 
 ## What broke, and what I did about it
 
@@ -33,14 +34,16 @@ I picked this over a hostel-mess or restaurant bot because the operator is both 
 5. **Adding a customer charged them for a meal they never got.** New regulars were counted/charged from today even when added at night. Regular counts now respect `regular_since`; the add-customer modal asks **आज से / कल से** (today/tomorrow) and the dashboard excludes not-yet-started customers.
 6. **Confirming failed when I manually changed the meal behind the agent's back.** Commit revalidation now throws, the agent says it could not save, shows an error card, and writes no receipt. Tested explicitly.
 7. **Browser voice fallback.** Stock headless Edge had no `hi-IN` voice, only `en-IN` and `en-US`. The agent now sends both Hindi and Roman-Hinglish reply text and automatically speaks Roman Hinglish with an Indian-English voice when no Hindi voice exists, instead of reading Devanagari with an English voice.
+8. **First Vercel deploy returned 500 on every API route.** Vercel's Node runtime compiles each traced TypeScript file separately and keeps ESM imports as-is, so extensionless imports like `../server/vercel` failed at runtime. Added explicit `.js` extensions to relative imports in `server/` and the `api/` entries; redeployed. Then the API worked, and the full Playwright flow passed against production.
+9. **LLM via Vercel AI Gateway was blocked.** I tried the team's gateway with an OIDC token and a short-lived Token-Pass API key; both returned 403 because the Vercel account has no credit card on file for AI Gateway credit. I revoked the key I created and left the app on the local parser. (Still needs a Gemini/OpenAI key to enable freer phrasing.)
 
 Not yet tested by a second person, so the real-user failure log is still empty below. That is deliberate — I did not want to invent it.
 
 ## What the other person said or did
 
-_[TO BE FILLED AFTER THE REAL-USER TEST — do not submit without this.]_
+_[NOT YET DONE as of this writing: no second person has been arranged. Do not invent a tester or a quote. If nobody can try it before the deadline, say that plainly here and below rather than using a dummy/fake person.]_
 
-Suggested shape (keep it short, use their words):
+Suggested shape once a real person tries it (keep it short, use their words):
 
 - **Who tried it:** e.g. _"My aunt who runs a tiffin service for ~20 customers, on 18 Dec, on my laptop with headphones."_
 - **What they did:** did they start without instructions? Did they say commands in their own words? Did they use the chips or the mic?
@@ -62,5 +65,5 @@ Login/passcode and multi-tenant accounts; WhatsApp/Telegram/UPI integrations; mo
 ## Tools and AI I used
 
 - **AI coding assistant:** OpenCode (AI agent) for scaffolding, implementation, tests and docs; I [reviewed / changed — add your own line here] every part I am submitting and can explain the flow.
-- **Stack:** Node.js 22 (`node:sqlite`), Express 5, TypeScript, React 19 + Vite, plain CSS; browser Web Speech API for STT/TTS; optional OpenAI or Gemini REST for intent JSON only; Vitest; Playwright (Edge) for UI smoke checks.
+- **Stack:** Node.js 22 (`node:sqlite` locally), Express 5, TypeScript, React 19 + Vite, plain CSS; browser Web Speech API for STT/TTS; optional OpenAI or Gemini REST for intent JSON only; Vitest; Playwright (Edge) for UI smoke checks; hosted on Vercel (Node functions + private Vercel Blob + sql.js WASM SQLite); GitHub CLI and Vercel CLI for publishing.
 - **Assets:** Baloo 2 + Mukta fonts via `@fontsource` (SIL OFL); all UI/code/text otherwise original. No paid services, phone numbers or hardware were used.

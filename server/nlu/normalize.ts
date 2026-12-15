@@ -1,4 +1,4 @@
-import type { CustomerRecord, Meal } from '../../shared/types';
+import type { CustomerRecord, Meal } from '../../shared/types.js';
 
 export function toAsciiDigits(s: string): string {
   return s.replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));

@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 fs.mkdirSync('screenshots', { recursive: true });
-await fetch('http://localhost:8787/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+const BASE = process.env.BASE_URL || 'http://localhost:8787';
+await fetch(`${BASE}/api/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 
-const executablePath = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const executablePath = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const browser = await chromium.launch({
   executablePath,
   headless: true,
@@ -32,7 +33,7 @@ async function lastAgentText() {
   return page.locator('.msg-agent .bubble').last().innerText();
 }
 
-await page.goto('http://localhost:8787/', { waitUntil: 'networkidle' });
+await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.voice-card');
 await page.waitForTimeout(700);
 

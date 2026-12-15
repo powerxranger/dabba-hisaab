@@ -1,5 +1,5 @@
-import type { CustomerRecord, IntentName, Meal, ParsedIntent } from '../../shared/types';
-import { cleanText, matchCustomer } from './normalize';
+import type { CustomerRecord, IntentName, Meal, ParsedIntent } from '../../shared/types.js';
+import { cleanText, matchCustomer } from './normalize.js';
 
 export type LlmMode = 'local' | 'openai' | 'gemini';
 
