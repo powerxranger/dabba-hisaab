@@ -898,13 +898,12 @@ function correctionFromDraft(draft: Draft, parsed: ParsedIntent, rawText: string
     engine: 'local',
   });
 
-  // Everything that isn't an allowed word or a digit must be a numeric word
-  // ("do", "paanch", "pachas", "sau"...), and together they must form one number.
+  // Everything that isn't an allowed word or a digit must itself be a numeric
+  // word ("do", "paanch", "pachas", "sau"...). No stray names or verbs.
   const onlyNumericLeftovers = (): boolean => {
     const leftovers = tokens.filter((t) => !NUMERIC_CORRECTION_ALLOWED.has(t) && !/^\d+$/.test(t));
     if (leftovers.length === 0) return true;
-    const hits = extractNumbers(leftovers.join(' '));
-    return hits.length === 1 && hits[0].start === 0 && hits[0].end === leftovers.length - 1;
+    return leftovers.every((t) => extractNumbers(t).length === 1);
   };
 
   const extraKind = old.kind === 'add_extra' || old.kind === 'remove_extra';
@@ -912,14 +911,15 @@ function correctionFromDraft(draft: Draft, parsed: ParsedIntent, rawText: string
     const hasDateChange = parsed.date_expr !== null && parsed.date_expr !== undefined;
     const hasMealChange = parsed.meal === 'lunch' || parsed.meal === 'dinner';
 
-    // "3", "nahi 3", "3 extra karo" -> replace the extra quantity, keep customer/day/meal.
-    if (ints.length === 1 && !hasDateChange && !hasMealChange) {
+    // "3", "nahi 3", "4 nahi 3" -> replace the extra quantity with the last
+    // number said, keeping customer/day/meal.
+    if (ints.length >= 1 && !hasDateChange && !hasMealChange) {
       if (onlyNumericLeftovers() && !hasConflict) {
         const out = base();
         out.intent = old.kind;
         out.date_expr = old.service_date;
         out.meal = old.meal;
-        out.qty = ints[0].value;
+        out.qty = ints[ints.length - 1].value;
         out.remove_all = false;
         return out;
       }
@@ -941,11 +941,11 @@ function correctionFromDraft(draft: Draft, parsed: ParsedIntent, rawText: string
     }
   }
 
-  if (old.kind === 'payment' && ints.length === 1 && !hasConflict) {
+  if (old.kind === 'payment' && ints.length >= 1 && !hasConflict) {
     if (onlyNumericLeftovers()) {
       const out = base();
       out.intent = 'payment';
-      out.amount = ints[0].value;
+      out.amount = ints[ints.length - 1].value;
       return out;
     }
   }

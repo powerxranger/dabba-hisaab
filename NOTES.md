@@ -22,7 +22,7 @@ I picked this over a hostel-mess or restaurant bot because the operator is both 
 - Lunch/dinner defaults in IST (11:00 / 18:00 cutoffs, 16:00 evening switch), with the resolved date and meal always read back.
 - Dashboard: today's tiffin count by meal, off/extra names, total dues, payments collected today, recent ledger with reference codes, customer balances, reset demo.
 - Works without any API key using a deterministic local parser; optional Gemini/OpenAI interpretation is wired for freer phrasing and falls back safely.
-- 93 automated tests + scripted Edge browser flows pass.
+- 94 automated tests + scripted Edge browser flows pass.
 
 ## What broke, and what I did about it
 

@@ -75,7 +75,7 @@ npm run dev      # Vite at http://localhost:5173 (proxies /api to :8787)
 Tests:
 
 ```bash
-npm test         # 93 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping
+npm test         # 94 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping
 ```
 
 Optional UI smoke flow (requires a running server on :8787 and Microsoft Edge; edit `executablePath` in the script if needed):
@@ -85,6 +85,8 @@ node scripts/ui-flow.mjs
 ```
 
 **Voice input:** tap the orange mic, speak, then pause (or tap the mic again to stop). Chrome/Edge use the browser's speech recognition; on a laptop use headphones so the agent's voice isn't captured again. Microphone permission requires `localhost` or HTTPS. If speech recognition is unavailable, slow or noisy, the text box beside the mic uses exactly the same server flow.
+
+**Privacy:** the app stores only the customer/ledger data and the current session's draft state — it does not record or upload audio, and it does not keep the conversation transcript. In Chrome/Edge the browser's own speech service processes the microphone audio (and, when an LLM key is configured, the transcript text goes to that provider). For real customer data, add consent, access control and a retention policy first.
 
 **Demo data:** the SQLite file at `data/dabba.sqlite` is created and seeded on first run with 8 customers, sample offs/extras and three old payments (relative to the first-run date). Use **Reset demo** to restore it.
 
@@ -147,7 +149,7 @@ Key design choices:
 
 **Automated and checked in this build**
 
-- 93 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections, meal/day changes, count queries, balances, adding customers with today/tomorrow starts, and LLM JSON mapping.
+- 94 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections (including "4 nahi 3"), meal/day changes, count queries, balances, adding customers with today/tomorrow starts, and LLM JSON mapping.
 - Scripted Edge browser flows via Playwright: text → confirm → receipt, payment, missing-quantity chips, English mode, add customer modal (starting tomorrow → ₹0 due, addressable by Devanagari name), demo reset, no console errors, desktop and mobile layouts.
 - The mic button starts browser speech recognition, live interim text renders, stopping sends the transcript through the same turn API, and replies are spoken through `speechSynthesis` (checked in headless Edge with a fake media device).
 
@@ -190,7 +192,7 @@ server/
     normalize.ts    cleaning, numbers, dates, meals, customer matching, yes/no
     local.ts        deterministic Hinglish intent parser
     llm.ts          optional OpenAI/Gemini JSON interpreter + mapping + prompt
-  *.test.ts         93 vitest tests
+  *.test.ts         94 vitest tests
 shared/types.ts     shared request/response/dashboard types
 src/                React UI (App, VoicePanel, Dashboard, CustomersSection, AddCustomerModal, useSpeech)
 docs/PROMPT.md      prompt, rules and fallback explanation

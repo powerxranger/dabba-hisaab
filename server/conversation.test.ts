@@ -146,6 +146,20 @@ describe('confirm / cancel / correction', () => {
     expect(ledger).toMatchObject({ kind: 'extra', qty: 3, amount: 240 });
   });
 
+  it('takes the last number in a spoken self-correction ("4 nahi 3")', async () => {
+    const first = await say(db, 'Gupta ji ke kal 4 extra tiffin');
+    expect(first.stage).toBe('confirming');
+    expect(first.reply_hi).toContain('4 एक्स्ट्रा');
+    const corrected = await say(db, 'nahi, 4 nahi 3');
+    expect(corrected.stage).toBe('confirming');
+    expect(corrected.reply_hi).toContain('3 एक्स्ट्रा');
+    expect(corrected.reply_hi).toContain('गुप्ता जी');
+    expect(corrected.reply_hi).toContain('कल');
+    const yes = await say(db, 'haan');
+    expect(yes.committed).toBe(true);
+    expect(mealBoard(db, TOMORROW, 'lunch').total_tiffins).toBe(12);
+  });
+
   it('replaces the draft on a verb-first correction with the same customer', async () => {
     const first = await say(db, 'Gupta ji ke kal 2 extra tiffin');
     expect(first.stage).toBe('confirming');
