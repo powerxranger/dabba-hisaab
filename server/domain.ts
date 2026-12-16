@@ -1060,8 +1060,11 @@ function buildAliases(name: string, nameHi: string): string[] {
 }
 
 export function addCustomer(db: Db, input: NewCustomerInput, now: Date = new Date()): AddCustomerResult | AddCustomerError {
-  const name = (input.name ?? '').trim().replace(/\s+/g, ' ');
+  const rawName = (input.name ?? '').trim().replace(/\s+/g, ' ');
   const nameHi = (input.name_hi ?? '').trim().replace(/\s+/g, ' ');
+  // A Hindi-only entry is valid: if the Roman/primary field is empty, use the
+  // Hindi name as the primary name so it appears and is spoken in Hindi.
+  const name = rawName || nameHi;
   if (name.length < 2) return { ok: false, error: 'नाम कम से कम दो अक्षरों का होना चाहिए।' };
   if (name.length > 40) return { ok: false, error: 'नाम बहुत लंबा है।' };
 

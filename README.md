@@ -76,7 +76,7 @@ npm run dev      # Vite at http://localhost:5173 (proxies /api to :8787)
 Tests:
 
 ```bash
-npm test         # 96 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping, sql.js snapshot adapter
+npm test         # 99 server tests: parser, ledger/domain, conversation state machine, LLM JSON mapping, sql.js snapshot adapter
 ```
 
 Optional UI smoke flow (requires a running server on :8787 and Microsoft Edge; edit `executablePath` in the script if needed):
@@ -150,13 +150,17 @@ Key design choices:
 
 **Automated and checked in this build**
 
-- 96 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections (including "4 nahi 3"), meal/day changes, count queries, balances, adding customers with today/tomorrow starts, LLM JSON mapping, and the sql.js snapshot adapter used on Vercel.
-- Scripted Edge browser flows via Playwright — run against **both** localhost and the production URL `https://dabba-hisaab.vercel.app`: text → confirm → receipt, payment, missing-quantity chips, English mode, add customer modal (starting tomorrow → ₹0 due, addressable by Devanagari name), demo reset, no console errors, desktop and mobile layouts. On the live URL this also exercises persistence across separate serverless requests via Vercel Blob.
+- 99 server tests covering numbers/dates/yes-no handling, Roman + Devanagari commands, seed counts and exact balances, skip/unskip/extras, payments, overpayments, reversals, duplicate/stale commits, no-op requests, multi-turn slot filling, corrections (including "4 nahi 3"), meal/day changes, count queries, balances, adding customers with today/tomorrow starts and Hindi-only names, off-topic-sentence rejection, LLM JSON mapping, and the sql.js snapshot adapter used on Vercel.
+- Scripted Edge browser flows via Playwright - run against the production URL `https://dabba-hisaab.vercel.app` (and earlier localhost): text → confirm → receipt, payment, missing-quantity chips, English mode, add customer modal (starting tomorrow → ₹0 due, Hindi name shown as primary with Roman alias in English mode, Hindi-only entry accepted with a blank Roman field), demo reset, no console errors, desktop and mobile layouts. On the live URL this also exercises persistence across separate serverless requests via Vercel Blob.
 - The mic button starts browser speech recognition, live interim text renders, stopping sends the transcript through the same turn API, and replies are spoken through `speechSynthesis` (checked in headless Edge with a fake media device).
 
-**Not yet verified — do this before submitting**
+**Real-user feedback so far**
 
-- A **real person other than the builder** using it with a real microphone, ideally an actual tiffin-service operator or a family member who runs a food business. Hinglish recognition accuracy, accent, echo/background noise and first-time confusion are browser- and room-dependent and were not judged by a human here.
+- A real reviewer other than the builder used the live site via the **text input** on 16 Dec and found two real issues: a Hindi name entered in the add-customer form appeared only in English on the card, and an off-topic sentence containing "teen tiffin" was misread as a request to add 3 extra tiffins. Both are fixed in the current build (see [NOTES.md](NOTES.md)); the reviewer has not re-tested the fixes yet.
+- The reviewer did not use a microphone, so a real human speaking Hinglish into the mic in a noisy room is still unverified. The mic pipeline itself has only been exercised by the builder through automation/headless audio; ASR accuracy, accent, echo and latency remain browser- and room-dependent.
+
+**Not yet verified**
+
 - Live LLM calls (no provider key with available credit was set up while building). The mapping and failure fallback are unit-tested; the network call still needs a smoke test with a real key. The live demo currently runs on the deterministic local parser.
 - Optional: a short recording of the real person using it (the live link is already provided, which the brief allows in place of a video).
 
@@ -193,7 +197,7 @@ server/
     normalize.ts    cleaning, numbers, dates, meals, customer matching, yes/no
     local.ts        deterministic Hinglish intent parser
     llm.ts          optional OpenAI/Gemini JSON interpreter + mapping + prompt
-  *.test.ts         96 vitest tests
+  *.test.ts         99 vitest tests
 shared/types.ts     shared request/response/dashboard types
 src/                React UI (App, VoicePanel, Dashboard, CustomersSection, AddCustomerModal, useSpeech)
 docs/PROMPT.md      prompt, rules and fallback explanation

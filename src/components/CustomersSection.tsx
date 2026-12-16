@@ -60,7 +60,11 @@ export function CustomersSection({ data, lang, copy, onAdd }: Props) {
 
       <div className="customer-grid">
         {data.customers.map((c, index) => {
-          const displayName = lang === 'hi' ? c.name_hi || c.name : c.name;
+          // The name written in the Hindi field (or any Devanagari name) is
+          // always the primary display name, in both UI languages. In English
+          // mode the Roman spelling stays visible underneath as an alias.
+          const primaryName = c.name_hi || c.name;
+          const aliasName = lang === 'en' && c.name && c.name !== primaryName ? c.name : '';
           const plan =
             c.regular_lunch_qty === 0 && c.regular_dinner_qty === 0
               ? copy.noRegular
@@ -69,10 +73,11 @@ export function CustomersSection({ data, lang, copy, onAdd }: Props) {
             <article key={c.id} className={`customer-card${c.balance > 0 ? ' has-due' : c.balance < 0 ? ' has-advance' : ''}`}>
               <div className="cust-top">
                 <span className={`cust-avatar avatar-${index % 6}`} aria-hidden="true">
-                  {initials(displayName)}
+                  {initials(primaryName)}
                 </span>
                 <div className="cust-info">
-                  <h3 className="cust-name">{displayName}</h3>
+                  <h3 className="cust-name">{primaryName}</h3>
+                  {aliasName ? <p className="cust-alias">{aliasName}</p> : null}
                   <p className="cust-plan">{plan}</p>
                 </div>
               </div>

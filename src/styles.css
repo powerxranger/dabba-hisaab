@@ -1622,6 +1622,14 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.cust-alias {
+  margin: 1px 0 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
 .cust-plan {
   margin: 2px 0 0;
   font-size: 0.84rem;

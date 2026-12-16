@@ -337,6 +337,23 @@ describe('adding customers', () => {
     expect(mealBoard(db, '2026-12-16', 'lunch').total_tiffins).toBe(12);
   });
 
+  it('accepts a customer entered only in Hindi and keeps the Hindi name primary', () => {
+    const res = addCustomer(db, { name: '', name_hi: 'सविता भाभी', rate: 80, regular_lunch_qty: 1, regular_dinner_qty: 0 }, NOW);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.customer.name).toBe('सविता भाभी');
+    expect(res.customer.name_hi).toBe('सविता भाभी');
+    expect(res.customer.aliases).toContain('सविता भाभी');
+    expect(res.customer.aliases).toContain('सविता');
+
+    // A customer with both names keeps the Hindi name in name_hi and the Roman spelling in name.
+    const both = addCustomer(db, { name: 'Sunita aunty', name_hi: 'सुनीता आंटी', rate: 80, regular_lunch_qty: 0, regular_dinner_qty: 0 }, NOW);
+    expect(both.ok).toBe(true);
+    if (!both.ok) return;
+    expect(both.customer.name).toBe('Sunita aunty');
+    expect(both.customer.name_hi).toBe('सुनीता आंटी');
+  });
+
   it('rejects duplicates and invalid input', () => {
     expect(addCustomer(db, { name: 'Gupta ji', rate: 80, regular_lunch_qty: 1 }, NOW).ok).toBe(false);
     expect(addCustomer(db, { name: 'A', rate: 80 }, NOW).ok).toBe(false);

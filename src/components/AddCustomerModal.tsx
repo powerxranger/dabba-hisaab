@@ -10,7 +10,7 @@ interface Props {
   copy: Copy;
   today: string;
   onClose: () => void;
-  onAdded: (dashboard: DashboardData, name: string) => void;
+  onAdded: (dashboard: DashboardData, names: { name: string; nameHi: string }) => void;
 }
 
 function nextDay(dateStr: string): string {
@@ -75,11 +75,17 @@ export function AddCustomerModal({ open, lang, copy, today, onClose, onAdded }: 
     event.preventDefault();
     if (saving) return;
     const trimmedName = name.trim();
+    const trimmedHi = nameHi.trim();
+    const primaryName = trimmedName || trimmedHi;
     const r = parseIntStrict(rate);
     const l = parseIntStrict(lunch);
     const d = parseIntStrict(dinner);
-    if (trimmedName.length < 2) {
+    if (primaryName.length < 2) {
       setError(VALIDATION.name[lang]);
+      return;
+    }
+    if (primaryName.length > 40) {
+      setError(lang === 'hi' ? 'नाम 40 अक्षरों से छोटा रखिए।' : 'Please keep the name under 40 characters.');
       return;
     }
     if (r === null || r < 1 || r > 10000) {
@@ -99,14 +105,16 @@ export function AddCustomerModal({ open, lang, copy, today, onClose, onAdded }: 
     try {
       const regularSince = startChoice === 'today' ? today : nextDay(today);
       const result = await apiAddCustomer({
-        name: trimmedName,
-        name_hi: nameHi.trim(),
+        // If the Roman/primary field is blank, the Hindi name becomes the
+        // primary name so it is shown and spoken in Hindi everywhere.
+        name: primaryName,
+        name_hi: trimmedHi,
         rate: r,
         regular_lunch_qty: l,
         regular_dinner_qty: d,
         regular_since: regularSince,
       });
-      onAdded(result.dashboard, lang === 'hi' ? nameHi.trim() || trimmedName : trimmedName);
+      onAdded(result.dashboard, { name: primaryName, nameHi: trimmedHi });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'network' || err.code === 'http_500' || err.code === 'http_400') {
@@ -156,7 +164,7 @@ export function AddCustomerModal({ open, lang, copy, today, onClose, onAdded }: 
               className="field-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Sunita aunty"
+              placeholder={copy.fieldNamePlaceholder}
               maxLength={40}
               autoComplete="off"
               disabled={saving}

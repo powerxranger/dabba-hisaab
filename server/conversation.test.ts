@@ -366,6 +366,21 @@ describe('collecting missing details', () => {
     expect(ans.reply_hi).toContain('2,110');
   });
 
+  it('does not open a draft for an off-topic sentence that happens to contain "teen tiffin"', async () => {
+    const ledgerBefore = scalar(db, 'SELECT COUNT(*) AS n FROM ledger');
+    const offTopic = await say(db, 'savita bhabhi pehchante ho jo teen tiffin ek saath andar leti hai?');
+    expect(offTopic.stage).toBe('idle');
+    expect(offTopic.reply_hi).toContain('समझ नहीं पाई');
+    expect(offTopic.committed).toBeUndefined();
+
+    // A bare customer name afterwards must not complete any hidden pending request.
+    const name = await say(db, 'Rajesh bhaiya');
+    expect(name.stage).toBe('idle');
+    expect(name.committed).toBeUndefined();
+    expect(name.draft_id).toBeUndefined();
+    expect(scalar(db, 'SELECT COUNT(*) AS n FROM ledger')).toBe(ledgerBefore);
+  });
+
   it('can switch to a different request while collecting', async () => {
     await say(db, '500 diye');
     const ans = await say(db, 'Sharma ji ka kitna baaki hai');

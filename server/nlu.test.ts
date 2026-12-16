@@ -183,6 +183,22 @@ describe('local Hinglish intent parser', () => {
     expect(parseLocal('kuch bhi random', { customers, now }).intent).toBe('unknown');
   });
 
+  it('does not turn a long off-topic/question sentence containing "N tiffin" into an order', () => {
+    const { customers, now } = setup();
+    const offTopic = parseLocal('savita bhabhi pehchante ho jo teen tiffin ek saath andar leti hai?', { customers, now });
+    expect(offTopic.intent).toBe('unknown');
+    expect(offTopic.qty).toBeNull();
+
+    const englishOffTopic = parseLocal('do you know who takes three tiffin at once?', { customers, now });
+    expect(englishOffTopic.intent).toBe('unknown');
+
+    // Short, neutral order phrasing without an explicit verb still works.
+    const shortOrder = parseLocal('Gupta ji ke 2 tiffin', { customers, now });
+    expect(shortOrder).toMatchObject({ intent: 'add_extra', customer_name: 'Gupta ji', qty: 2 });
+    const shortOrderWithDate = parseLocal('Rajesh bhaiya ke kal ke liye 2 tiffin', { customers, now });
+    expect(shortOrderWithDate).toMatchObject({ intent: 'add_extra', customer_name: 'Rajesh bhaiya', date_expr: 'tomorrow', qty: 2 });
+  });
+
   it('flags two different customers as ambiguous', () => {
     const { customers, now } = setup();
     const p = parseLocal('Gupta ji aur Sharma ji ka kal lunch band karo', { customers, now });

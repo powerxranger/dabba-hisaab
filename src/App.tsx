@@ -202,16 +202,18 @@ export default function App() {
     }
   }
 
-  function handleAdded(newDashboard: DashboardData, name: string) {
+  function handleAdded(newDashboard: DashboardData, names: { name: string; nameHi: string }) {
     setDashboard(newDashboard);
     setDashError(false);
     setDashLoading(false);
     setModalOpen(false);
+    const hiLabel = names.nameHi || names.name;
+    const enLabel = names.name || names.nameHi;
     const msg: ChatMessage = {
       id: newId(),
       role: 'agent',
-      hi: `${name} अब लिस्ट में हैं। अब नाम बोलकर बंद, एक्स्ट्रा या पेमेंट बताइए।`,
-      en: `${name} is now on the list. Say their name to record time off, extras or a payment.`,
+      hi: `${hiLabel} अब लिस्ट में हैं। अब नाम बोलकर बंद, एक्स्ट्रा या पेमेंट बताइए।`,
+      en: `${enLabel} is now on the list. Say their name to record time off, extras or a payment.`,
     };
     setMessages((prev) => [...prev, msg]);
     setToast({ id: newId(), text: copy.addSuccess });

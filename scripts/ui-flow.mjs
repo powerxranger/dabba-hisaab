@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 
 fs.mkdirSync('screenshots', { recursive: true });
 const BASE = process.env.BASE_URL || 'http://localhost:8787';
-await fetch(`${BASE}/api/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+const resetRes = await fetch(`${BASE}/api/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+const resetJson = await resetRes.json();
+// Balances grow with the calendar date, so derive Sharma ji's starting balance
+// from the freshly seeded dashboard instead of hardcoding one day's number.
+const sharmaBefore = resetJson.dashboard.customers.find((c) => c.name === 'Sharma ji').balance;
+const sharmaAfter = sharmaBefore - 500;
+const inrDigits = (n) => Math.abs(n).toLocaleString('en-IN');
 
 const executablePath = process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const browser = await chromium.launch({
@@ -49,7 +55,9 @@ console.log('summary ok:', summaryText.split('\n').slice(0, 3).join(' | '));
 // 2. Payment: text -> confirm -> receipt
 await sendText('शर्मा जी ने 500 रुपये दिए');
 await page.waitForSelector('.chip-confirm');
-assert.match(await lastAgentText(), /2,110/);
+const confirmText = await lastAgentText();
+assert.ok(confirmText.includes(inrDigits(sharmaBefore)), `readback should mention current balance ${inrDigits(sharmaBefore)}: ${confirmText}`);
+assert.ok(confirmText.includes(inrDigits(sharmaAfter)), `readback should mention new balance ${inrDigits(sharmaAfter)}: ${confirmText}`);
 await page.screenshot({ path: 'screenshots/11-payment-confirm.png', fullPage: false });
 await page.locator('.chip-confirm').click();
 await page.waitForSelector('.result-card.kind-receipt');
@@ -57,11 +65,13 @@ await page.waitForFunction(() => !document.querySelector('.chip-confirm'), null,
 await page.waitForTimeout(500);
 const stats1 = await page.locator('.stat').allInnerTexts();
 assert.match(stats1[2], /500/);
-assert.match(await page.locator('.result-card.kind-receipt').last().innerText(), /1,610/);
+const receiptText = await page.locator('.result-card.kind-receipt').last().innerText();
+assert.ok(receiptText.includes(`₹${inrDigits(sharmaAfter)}`), `receipt should mention new balance ₹${inrDigits(sharmaAfter)}: ${receiptText}`);
 console.log('payment ok:', (await page.locator('.result-card.kind-receipt').last().innerText()).replace(/\n+/g, ' | ').slice(0, 140));
 
-// 3. Missing qty via chips
-await sendText('गुप्ता जी के extra tiffin');
+// 3. Missing qty via chips. Say "aaj" so this adds to today's meal at any hour
+// (without a date, evenings default to tomorrow's lunch and today's total stays 17).
+await sendText('गुप्ता जी के aaj extra tiffin');
 const qtyChips = await page.locator('.suggest-wrap .chip').allInnerTexts();
 assert.deepEqual(qtyChips.map((x) => x.trim()), ['1', '2', '3']);
 await page.locator('.suggest-wrap .chip', { hasText: /^2$/ }).click();
@@ -104,9 +114,35 @@ await page.waitForSelector('.toast');
 assert.match(await page.locator('.toast').innerText(), /added|जुड़/);
 await page.waitForTimeout(600);
 const cards = await page.locator('.customer-card').allInnerTexts();
-assert.ok(cards.some((t) => t.includes('Sunita aunty') && t.includes('₹0') && t.includes('Clear')));
+assert.equal(cards.length, 9);
+// English mode: the Hindi name is the primary card title, Roman spelling stays as an alias.
+const sunitaCard = page.locator('.customer-card', { hasText: 'सुनीता आंटी' });
+assert.equal((await sunitaCard.locator('.cust-name').innerText()).trim(), 'सुनीता आंटी');
+assert.equal((await sunitaCard.locator('.cust-alias').innerText()).trim(), 'Sunita aunty');
+assert.match(await sunitaCard.innerText(), /₹0/);
+assert.match(await sunitaCard.innerText(), /Clear/);
 await page.screenshot({ path: 'screenshots/14-added.png', fullPage: false });
-console.log('add customer ok, cards:', cards.length);
+console.log('add customer ok (Hindi name primary, Roman alias), cards:', cards.length);
+
+// Add a customer using ONLY the Hindi field while the UI is in English mode.
+await page.locator('.customers-section .btn-primary').click();
+await page.waitForSelector('.modal');
+const hiOnlyFields = page.locator('.modal-form > .field');
+await hiOnlyFields.nth(1).locator('input').fill('सविता भाभी'); // leave the first field blank
+const hiOnlyRow = page.locator('.modal-form .field-row .field');
+await hiOnlyRow.nth(0).locator('input').fill('70');
+await hiOnlyRow.nth(1).locator('input').fill('1');
+await hiOnlyRow.nth(2).locator('input').fill('0');
+await page.locator('.start-toggle button').nth(1).click();
+await page.locator('.modal-actions .btn-primary').click();
+await page.waitForSelector('.modal', { state: 'detached', timeout: 8000 });
+await page.waitForFunction(() => document.querySelectorAll('.customer-card').length === 10, null, { timeout: 8000 });
+await page.waitForTimeout(400);
+const savitaCard = page.locator('.customer-card', { hasText: 'सविता भाभी' });
+assert.equal((await savitaCard.locator('.cust-name').innerText()).trim(), 'सविता भाभी');
+assert.equal(await savitaCard.locator('.cust-alias').count(), 0);
+await page.screenshot({ path: 'screenshots/14b-hindi-only.png', fullPage: false });
+console.log('Hindi-only customer add ok (blank Roman field accepted)');
 
 // New customer is addressable by voice/text immediately (in Hindi)
 await page.locator('.lang-toggle button').nth(0).click();

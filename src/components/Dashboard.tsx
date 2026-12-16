@@ -48,13 +48,13 @@ function MealBlock({ board, lang, copy }: { board: MealBoard; lang: Lang; copy: 
         <div className="meal-tags">
           {skipped.map((x) => (
             <span key={`s-${x.customer_id}`} className="tag tag-off">
-              {lang === 'hi' ? x.name_hi : x.name}
+              {x.name_hi || x.name}
               <i>−{x.qty}</i>
             </span>
           ))}
           {extras.map((x) => (
             <span key={`e-${x.customer_id}`} className="tag tag-extra">
-              {lang === 'hi' ? x.name_hi : x.name}
+              {x.name_hi || x.name}
               <i>+{x.qty}</i>
             </span>
           ))}

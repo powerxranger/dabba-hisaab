@@ -23,7 +23,7 @@ I picked this over a hostel-mess or restaurant bot because the operator is both 
 - Dashboard: today's tiffin count by meal, off/extra names, total dues, payments collected today, recent ledger with reference codes, customer balances, reset demo.
 - Works without any API key using a deterministic local parser; optional Gemini/OpenAI interpretation is wired for freer phrasing and falls back safely. The live demo currently runs on the local parser because no funded LLM key was available.
 - Hosted at **https://dabba-hisaab.vercel.app** (Vercel functions + private Vercel Blob snapshots via a sql.js SQLite adapter) and at **https://github.com/powerxranger/dabba-hisaab**.
-- 96 automated tests + scripted Edge browser flows pass on localhost and against the live Vercel URL.
+- 99 automated tests + scripted Edge browser flows pass on localhost and against the live Vercel URL.
 
 ## What broke, and what I did about it
 
@@ -37,19 +37,21 @@ I picked this over a hostel-mess or restaurant bot because the operator is both 
 8. **First Vercel deploy returned 500 on every API route.** Vercel's Node runtime compiles each traced TypeScript file separately and keeps ESM imports as-is, so extensionless imports like `../server/vercel` failed at runtime. Added explicit `.js` extensions to relative imports in `server/` and the `api/` entries; redeployed. Then the API worked, and the full Playwright flow passed against production.
 9. **LLM via Vercel AI Gateway was blocked.** I tried the team's gateway with an OIDC token and a short-lived Token-Pass API key; both returned 403 because the Vercel account has no credit card on file for AI Gateway credit. I revoked the key I created and left the app on the local parser. (Still needs a Gemini/OpenAI key to enable freer phrasing.)
 
-Not yet tested by a second person, so the real-user failure log is still empty below. That is deliberate — I did not want to invent it.
-
 ## What the other person said or did
 
-_[NOT YET DONE as of this writing: no second person has been arranged. Do not invent a tester or a quote. If nobody can try it before the deadline, say that plainly here and below rather than using a dummy/fake person.]_
+A real reviewer other than the builder used the live site on 16 Dec 2026 and sent a session transcript. They were not a tiffin-service operator. The session appears to have used the **text input** (it contains punctuation like `??` and `Yes`), so a second person has not yet spoken into the microphone — the voice path has only been exercised by me with browser automation/headless audio.
 
-Suggested shape once a real person tries it (keep it short, use their words):
+**What worked**
 
-- **Who tried it:** e.g. _"My aunt who runs a tiffin service for ~20 customers, on 18 Dec, on my laptop with headphones."_
-- **What they did:** did they start without instructions? Did they say commands in their own words? Did they use the chips or the mic?
-- **Where it went wrong:** exact moment (e.g. ASR misheard a name, the agent's voice was picked up by the mic, they didn't understand "extra", a correction was missed).
-- **What they said:** one or two direct quotes, positive or negative.
-- **What I changed because of it:** e.g. prompt, default meal, a missing phrase, chip labels. Leave unfixed items in the failure log with "not fixed because…".
+- They typed _"Rajesh bhaiya ke kal ke liye 2 extra tiffin"_. The agent read back: 2 extra on tomorrow's lunch, regular 2 + extra 2 = 4 tiffin, charge ₹180, "हाँ या नहीं?". They typed "yes" and got receipt `DH-1009` with the updated day total. No issue in that flow.
+- Two off-topic/abusive Hinglish sentences were safely rejected with the "not understood" fallback; the agent did not engage with them.
+
+**What went wrong, and what I changed**
+
+1. **Hindi name appeared in English.** Reported as: _"He added name in hindi section and its added in english."_ In English mode the customer card showed only the Roman name even when a Hindi name was entered. I changed customer cards (and meal tags) to always show the Hindi/Devanagari name as the primary name, with the Roman spelling kept as a small alias in English mode. The Hindi field now also works on its own: leaving the Roman field blank no longer blocks saving. Added tests.
+2. **An off-topic sentence containing "teen tiffin" was treated as an order.** The reviewer asked an off-topic/abusive question ending in _"...jo teen tiffin ek saath andar leti hai?"_. The local parser saw "teen" + "tiffin", asked "किस कस्टमर की बात है?", and after they typed "Rajesh bhaiya" prepared a readback adding 3 extra tiffins. They typed "Yes" and it committed as `DH-1010`. The readback stopped a silent write, but interpreting the sentence as an order was still wrong. I tightened the local parser: question/knowledge words block add-extra inference, and a bare "N tiffin" phrase without an order verb (lagao/bhejo/extra…) is only accepted when the utterance is short and neutral. That sentence now returns "not understood", and a customer name typed afterwards opens no draft. Added unit and conversation tests.
+
+**Not verified after these fixes:** the reviewer has not re-tested the corrected live site yet, and no human other than me has used the voice/mic path end-to-end.
 
 ## What I deliberately left out
 

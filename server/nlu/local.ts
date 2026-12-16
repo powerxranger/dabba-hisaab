@@ -423,6 +423,129 @@ const TIFFIN_STEMS = ['tiffin', 'टिफ', 'dabba', 'dabbe', 'डब्ब', '
 
 const BALANCE_QUERY_WORDS = ['hisaab', 'hisab', 'हिसाब', 'summary', 'बैलेंस', 'balance', 'khata', 'खाता', 'account'];
 
+/**
+ * A bare "N tiffin" with no "extra/add/lagao/bhejo" verb is only treated as an
+ * order when the utterance is short and free of question/off-topic words.
+ * This stops a long off-topic or abusive sentence that happens to contain
+ * "teen tiffin" from turning into a draft order for a random customer.
+ */
+// Question/knowledge words that block even a strong-looking "extra tiffin"
+// phrase ("do you know who takes three tiffin?"). Pronouns like "aap"/"you"
+// are intentionally absent here: "Aap Gupta ji ke 2 extra tiffin lagao" is a
+// valid polite order.
+const STRONG_QUESTION_WORDS = [
+  'kya',
+  'kyaa',
+  'kyun',
+  'kyon',
+  'kaun',
+  'kab',
+  'kahan',
+  'kahaan',
+  'kaise',
+  'pehchante',
+  'pehchanti',
+  'pehchan',
+  'pahchante',
+  'jaante',
+  'jante',
+  'jaanta',
+  'janti',
+  'who',
+  'what',
+  'why',
+  'where',
+  'when',
+  'how',
+  'know',
+  'seen',
+  'see',
+  'tell',
+  'listen',
+  'heard',
+  'hello',
+  'hey',
+  'did',
+  'does',
+  'क्या',
+  'क्यों',
+  'कौन',
+  'कब',
+  'कहाँ',
+  'कहां',
+  'कैसे',
+  'पहचानते',
+  'पहचानती',
+  'जानते',
+  'जानता',
+  'जानती',
+  'हैलो',
+  'हेलो',
+  'हाय',
+];
+
+const WEAK_ORDER_BLOCK_WORDS = [
+  'kya',
+  'kyaa',
+  'kyun',
+  'kyon',
+  'kaun',
+  'kab',
+  'kahan',
+  'kahaan',
+  'kaise',
+  'tum',
+  'tumhe',
+  'tumko',
+  'aap',
+  'pehchante',
+  'pehchanti',
+  'pehchan',
+  'pahchante',
+  'jaante',
+  'jante',
+  'jaanta',
+  'janti',
+  'who',
+  'what',
+  'why',
+  'where',
+  'when',
+  'how',
+  'you',
+  'your',
+  'hello',
+  'hi',
+  'hey',
+  'tell',
+  'know',
+  'seen',
+  'see',
+  'listen',
+  'heard',
+  'did',
+  'does',
+  'क्या',
+  'क्यों',
+  'कौन',
+  'कब',
+  'कहाँ',
+  'कहां',
+  'कैसे',
+  'तुम',
+  'तुम्हें',
+  'तुमको',
+  'आप',
+  'पहचानते',
+  'पहचानती',
+  'जानते',
+  'जानता',
+  'जानती',
+  'हैलो',
+  'हेलो',
+  'हाय',
+];
+
 function baseParsed(): ParsedIntent {
   return {
     intent: 'unknown',
@@ -552,9 +675,31 @@ export function parseLocal(raw: string, ctx: LocalContext): ParsedIntent {
   }
 
   // 6. Add extra / on-demand tiffin
-  const aurHit = hasAnyWord(cleaned, ['aur', 'और']);
   const addVerbHit = hasAnyWord(cleaned, ADD_VERBS);
-  const addExtraIndicator = extraExplicit || (ints.length > 0 && tiffinWord) || (aurHit && tiffinWord);
+  const isShortNeutralUtterance =
+    tokens.length <= 10 &&
+    !hasQueryWords(cleaned) &&
+    !hasAnyWord(cleaned, WEAK_ORDER_BLOCK_WORDS);
+
+  // A clear question / off-topic marker ("do you know who...", "pehchante ho
+  // jo...") blocks add-extra inference even if a number + "tiffin" or a verb
+  // like "do" happens to appear in the sentence.
+  const looksLikeQuestion = hasAnyWord(cleaned, STRONG_QUESTION_WORDS);
+  let addExtraIndicator = false;
+  if (!looksLikeQuestion) {
+    if (extraExplicit) {
+      addExtraIndicator = true;
+    } else if (tiffinWord) {
+      if (ints.length > 0) {
+        // Clear order verbs ("2 tiffin lagao", "2 tiffin aur bhejo") always count.
+        // Bare "Gupta ji ke 2 tiffin" only counts when short and not a question.
+        addExtraIndicator = addVerbHit || isShortNeutralUtterance;
+      } else if (addVerbHit && !hasQueryWords(cleaned)) {
+        // "Gupta ji ke tiffin bhejo" -> ask how many; "kitne tiffin chahiye" stays a count query.
+        addExtraIndicator = true;
+      }
+    }
+  }
   if (addExtraIndicator) {
     const onlyQuery = hasQueryWords(cleaned) && ints.length === 0 && !addVerbHit;
     if (!onlyQuery) {
