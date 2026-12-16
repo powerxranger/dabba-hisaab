@@ -1,71 +1,48 @@
-# Dabba Hisaab — short submission note
+# Dabba Hisaab — submission note
 
 **Links**
 
-- Live demo: **https://dabba-hisaab.vercel.app** (Chrome/Edge, allow mic; text box works too)
-- Video: _optional — the live link above is the working demo; add a short recording if a real tester is available._
-- Code, prompts and configs: **https://github.com/powerxranger/dabba-hisaab**
-- This note: `NOTES.md` in the repo
-
----
+- **Live demo** (this is the working demo link, so no separate video needed): **https://dabba-hisaab.vercel.app**
+- **Code, prompts and configs:** **https://github.com/powerxranger/dabba-hisaab**
+- **Prompt + parser notes:** https://github.com/powerxranger/dabba-hisaab/blob/master/docs/PROMPT.md
+- **Everything in one page:** https://github.com/powerxranger/dabba-hisaab/blob/master/SUBMISSION.md
 
 ## Who it is for and why I picked this
 
-For a person running a small home tiffin service — someone who cooks for a few regular customers, takes daily orders on WhatsApp, and keeps dues in a notebook or in her head. Her hands are usually busy, she speaks Hinglish, and the two questions that matter every day are: **how many tiffin do I cook today?** and **who owes me how much?**
+Its for people who run small home tiffin services. They have a few regular customers, take daily orders on WhatsApp, some customers pause or add extra tiffin, payments come in cash/UPI, and dues are in a notebook or just in their head. They are mostly cooking or packing, speak Hinglish, and every day they need two answers: how many tiffin to cook today, and who owes how much.
 
-I picked this over a hostel-mess or restaurant bot because the operator is both the user and the buyer, the workflow has real money in it, and voice genuinely fits: she can say _"Gupta ji ka kal lunch band, Sharma ji ne 500 diye"_ while packing tiffins. The agent reads everything back, writes nothing until she says "haan", and turns it into a clean cooking count, a receipt code and a running khata.
+I picked this over a hostel mess or restaurant bot because here the person running it is both the user and the buyer, and real money is involved. Talking also fits the moment — "Gupta ji ka kal lunch band, Sharma ji ne 500 diye" is easier while packing tiffins than typing a form. My agent, Dabba Hisaab, reads the entry back, saves only after haan/yes, and then gives a receipt code, updates the cooking count and khata. It works without any API key using a local Hinglish parser. Gemini/OpenAI support is coded but I did not add a key, so the live site runs on the local parser.
 
-## What works today
+## What broke and what I did
 
-- Hinglish (Roman or Devanagari) voice/text for: turning a meal off or back on, extra/on-demand tiffin, removing extras, payments, full-balance payments, reversing the last payment, daily cooking counts, one customer's account, all dues, and adding a new customer.
-- Every write goes through **prepare → spoken readback → explicit yes → commit**. The readback is computed from server-side data (customer, resolved date/meal, quantities, rupee effect). If the commit fails, the UI shows an error card and no receipt; nothing is half-saved.
-- Lunch/dinner defaults in IST (11:00 / 18:00 cutoffs, 16:00 evening switch), with the resolved date and meal always read back.
-- Dashboard: today's tiffin count by meal, off/extra names, total dues, payments collected today, recent ledger with reference codes, customer balances, reset demo.
-- Works without any API key using a deterministic local parser; optional Gemini/OpenAI interpretation is wired for freer phrasing and falls back safely. The live demo currently runs on the local parser because no funded LLM key was available.
-- Hosted at **https://dabba-hisaab.vercel.app** (Vercel functions + private Vercel Blob snapshots via a sql.js SQLite adapter) and at **https://github.com/powerxranger/dabba-hisaab**.
-- 99 automated tests + scripted Edge browser flows pass on localhost and against the live Vercel URL.
-
-## What broke, and what I did about it
-
-1. **Database driver crashed on this Node setup.** `better-sqlite3` (native add-on) exited with an access violation on every call under Node 22.13 here. Replaced it with Node's built-in `node:sqlite` behind a tiny synchronous adapter (`server/db.ts`), and wrote my own transaction helper. No native build step now; Node 22.5+ is required.
-2. **"Kitna baaki hai?" was being treated as a cooking-count question.** The parser matched "kitna" as a count query. Added a rule: due-words without a customer or "sabka/total" route to a balance question, so the agent asks whose account. Covered by a test.
-3. **Two customers in one sentence silently picked one.** The matcher took the longest matching name (`"Gupta ji aur Sharma ji ka lunch band"` → Sharma only). It now returns both and asks which customer, with chips. Also kept a guard so "Ravi" inside "Ravi Kumar" still resolves to one person.
-4. **Hindi number words failed in slot-filling.** _"Gupta ji ke extra tiffin"_ → _"do"_ was rejected because the strict numeric filler check only accepted digits/known words. Rewrote it to accept any single numeric phrase spanning the answer, including `do sau pachas` → 250, and added username correction handling (`"nahi, 3"`, `"nahi, 4 extra karo"`, `"nahi, kal karo"`, `"nahi, dinner"`).
-5. **Adding a customer charged them for a meal they never got.** New regulars were counted/charged from today even when added at night. Regular counts now respect `regular_since`; the add-customer modal asks **आज से / कल से** (today/tomorrow) and the dashboard excludes not-yet-started customers.
-6. **Confirming failed when I manually changed the meal behind the agent's back.** Commit revalidation now throws, the agent says it could not save, shows an error card, and writes no receipt. Tested explicitly.
-7. **Browser voice fallback.** Stock headless Edge had no `hi-IN` voice, only `en-IN` and `en-US`. The agent now sends both Hindi and Roman-Hinglish reply text and automatically speaks Roman Hinglish with an Indian-English voice when no Hindi voice exists, instead of reading Devanagari with an English voice.
-8. **First Vercel deploy returned 500 on every API route.** Vercel's Node runtime compiles each traced TypeScript file separately and keeps ESM imports as-is, so extensionless imports like `../server/vercel` failed at runtime. Added explicit `.js` extensions to relative imports in `server/` and the `api/` entries; redeployed. Then the API worked, and the full Playwright flow passed against production.
-9. **LLM via Vercel AI Gateway was blocked.** I tried the team's gateway with an OIDC token and a short-lived Token-Pass API key; both returned 403 because the Vercel account has no credit card on file for AI Gateway credit. I revoked the key I created and left the app on the local parser. (Still needs a Gemini/OpenAI key to enable freer phrasing.)
+- **SQLite driver crashed.** `better-sqlite3` gave an access violation on this Node setup. Switched to built-in `node:sqlite` locally. For Vercel I used `sql.js` + private Vercel Blob snapshots.
+- **First Vercel deploy — every API route 500.** Vercel kept my imports without `.js` extension. Added `.js` to the server and `api/` imports, redeployed, and then the full browser flow passed on the live URL.
+- **Reviewer: name in Hindi field showed in English.** In English mode the customer card showed only the Roman name. Now customer cards and meal tags show the Hindi name first, with the Roman spelling as a small alias in English mode. Typing only in the Hindi field with the first field blank also works now.
+- **Reviewer: off-topic sentence with "teen tiffin" became an order.** They typed some random/abusive lines; two got "not understood". One line ending _"...jo teen tiffin ek saath andar leti hai?"_ got read as +3 extra tiffin, asked which customer, then after "Rajesh bhaiya" and "Yes" it saved `DH-1010`. The readback did its job (no silent write) but parsing it as an order was wrong. Fixed the parser: question/off-topic words block add-extra, and a bare "N tiffin" without lagao/bhejo/extra only counts if the sentence is short and neutral. That line now returns not understood, and a name typed next opens no draft. Added tests.
+- **Smaller bugs, with tests:** "kitna baaki hai" was treated as a count question; "do" was rejected while filling a missing number; two customers in one sentence silently picked one; a customer added at night was charged for an already-cooked meal (now starts today/tomorrow). A stale commit shows an error card and no receipt.
+- **No LLM key:** Vercel AI Gateway needed a credit card on file (403), so I revoked the test key and left it off.
+- **Voice fallback:** the test browser had no Hindi voice. Replies have Hindi and Roman Hinglish versions; if there is no `hi-IN` voice, the agent speaks Roman Hinglish with an Indian-English voice instead of reading Devanagari in an English voice.
 
 ## What the other person said or did
 
-A real reviewer other than the builder used the live site on 16 Dec 2026 and sent a session transcript. They were not a tiffin-service operator. The session appears to have used the **text input** (it contains punctuation like `??` and `Yes`), so a second person has not yet spoken into the microphone — the voice path has only been exercised by me with browser automation/headless audio.
+A real reviewer (not me) used the live site on 16 Dec and shared the session. They are not a tiffin-service operator. They used the text box, not the mic (the transcript has `??` and `Yes`).
 
-**What worked**
+- **Worked:** _"Rajesh bhaiya ke kal ke liye 2 extra tiffin"_ → readback of 2 extra, total 4 tiffin, ₹180 → "yes" → receipt `DH-1009`. Two random/abusive messages were correctly rejected with not-understood.
+- **Broke:** _"He added name in hindi section and its added in english"_ (fixed above). The "teen tiffin" off-topic line became a +3 extra readback and then `DH-1010` after "Rajesh bhaiya" + "Yes" (fixed above).
+- **Not yet:** the reviewer has not re-tested these fixes. No human other than me has spoken into the mic; the mic path is only checked via browser automation/headless audio, so real Hinglish voice accuracy, echo and latency in a room are unverified.
 
-- They typed _"Rajesh bhaiya ke kal ke liye 2 extra tiffin"_. The agent read back: 2 extra on tomorrow's lunch, regular 2 + extra 2 = 4 tiffin, charge ₹180, "हाँ या नहीं?". They typed "yes" and got receipt `DH-1009` with the updated day total. No issue in that flow.
-- Two off-topic/abusive Hinglish sentences were safely rejected with the "not understood" fallback; the agent did not engage with them.
+## What I left out
 
-**What went wrong, and what I changed**
-
-1. **Hindi name appeared in English.** Reported as: _"He added name in hindi section and its added in english."_ In English mode the customer card showed only the Roman name even when a Hindi name was entered. I changed customer cards (and meal tags) to always show the Hindi/Devanagari name as the primary name, with the Roman spelling kept as a small alias in English mode. The Hindi field now also works on its own: leaving the Roman field blank no longer blocks saving. Added tests.
-2. **An off-topic sentence containing "teen tiffin" was treated as an order.** The reviewer asked an off-topic/abusive question ending in _"...jo teen tiffin ek saath andar leti hai?"_. The local parser saw "teen" + "tiffin", asked "किस कस्टमर की बात है?", and after they typed "Rajesh bhaiya" prepared a readback adding 3 extra tiffins. They typed "Yes" and it committed as `DH-1010`. The readback stopped a silent write, but interpreting the sentence as an order was still wrong. I tightened the local parser: question/knowledge words block add-extra inference, and a bare "N tiffin" phrase without an order verb (lagao/bhejo/extra…) is only accepted when the utterance is short and neutral. That sentence now returns "not understood", and a customer name typed afterwards opens no draft. Added unit and conversation tests.
-
-**Not verified after these fixes:** the reviewer has not re-tested the corrected live site yet, and no human other than me has used the voice/mic path end-to-end.
-
-## What I deliberately left out
-
-Login/passcode and multi-tenant accounts; WhatsApp/Telegram/UPI integrations; monthly bill close and PDF invoices; rate history and customer editing; barge-in/full-duplex audio; extra languages; a native app; custom ASR/TTS. Reasons and the 1,000-customer plan are in the README.
+Login/multi-user accounts, WhatsApp/Telegram/UPI integration, monthly bill close and PDF invoices, rate history/customer editing, barge-in audio, extra languages, a native app, custom speech models. More detail is in the README.
 
 ## What I'd build next with one more week
 
-1. Real-user feedback loop: 3–5 tiffin operators try it on their own phones; fix the top failure phrases and add a real Hindi voice.
-2. A monthly bill-close screen with a shareable PDF/WhatsApp receipt for each customer; click-to-chat receipts first, official WhatsApp API only if customers ask for it.
-3. Optional LLM key enabled by default for freer Hinglish, with an eval sheet of 50 recorded Hinglish utterances (accent/noise variants) and a fallback threshold.
-4. Hosted DB + login + backups; outbox for daily count notifications; audit view for every change including reversals.
+1. Get 3–5 tiffin operators to use it on their own phone with real voice, fix the top misheard lines and try a proper Hinglish voice.
+2. Monthly bill close + a shareable WhatsApp/PDF receipt per customer; click-to-chat first.
+3. A proper hosted DB with login/backups, and an optional LLM parser tested on ~50 noisy Hinglish recordings.
 
 ## Tools and AI I used
 
-- **AI coding assistant:** OpenCode (AI agent) for scaffolding, implementation, tests and docs; I [reviewed / changed — add your own line here] every part I am submitting and can explain the flow.
-- **Stack:** Node.js 22 (`node:sqlite` locally), Express 5, TypeScript, React 19 + Vite, plain CSS; browser Web Speech API for STT/TTS; optional OpenAI or Gemini REST for intent JSON only; Vitest; Playwright (Edge) for UI smoke checks; hosted on Vercel (Node functions + private Vercel Blob + sql.js WASM SQLite); GitHub CLI and Vercel CLI for publishing.
-- **Assets:** Baloo 2 + Mukta fonts via `@fontsource` (SIL OFL); all UI/code/text otherwise original. No paid services, phone numbers or hardware were used.
+- **AI coding assistant:** OpenCode (AI agent) for setup, code, tests, deployment and doc drafts.
+- **Stack:** Node 22, Express 5, TypeScript, React 19 + Vite, CSS, browser Web Speech API, optional OpenAI/Gemini (not enabled), Vitest (99 tests), Playwright (Edge), GitHub, Vercel functions + private Vercel Blob + `sql.js`.
+- **Fonts:** Baloo 2 and Mukta from `@fontsource` (OFL). No paid services, phone numbers, hardware or API keys were used.

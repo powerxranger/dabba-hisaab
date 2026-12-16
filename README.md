@@ -11,6 +11,7 @@ A tiffin aunty's phone buzzes all morning: _"aaj 3 tiffin"_, _"kal band"_, _"Sun
 > **Live demo:** [https://dabba-hisaab.vercel.app](https://dabba-hisaab.vercel.app) — open on Chrome/Edge, allow the mic, no login needed.
 > **Code:** [https://github.com/powerxranger/dabba-hisaab](https://github.com/powerxranger/dabba-hisaab)
 > **Video:** optional — the working live link above is the demo. A short real-person recording can be added later.
+> **Everything in one page (submission hub):** [SUBMISSION.md](SUBMISSION.md)
 > **Short submission note:** [NOTES.md](NOTES.md)
 > **Prompt / language notes:** [docs/PROMPT.md](docs/PROMPT.md)
 
