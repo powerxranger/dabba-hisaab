@@ -14,7 +14,7 @@ You convert ONE spoken utterance from a home tiffin-service operator in India in
 Today is <weekday>, <YYYY-MM-DD> (Asia/Kolkata). Current time: <HH:MM> IST.
 
 Customers:
-- <name> (<name_hi>) — regular lunch <n>, regular dinner <n>, ₹<rate>/tiffin. Aliases: ...
+- <name> (<name_hi>) - regular lunch <n>, regular dinner <n>, ₹<rate>/tiffin. Aliases: ...
 
 Return ONLY a JSON object with exactly these keys:
 {

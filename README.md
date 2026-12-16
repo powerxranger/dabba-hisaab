@@ -8,9 +8,9 @@ A tiffin aunty's phone buzzes all morning: _"aaj 3 tiffin"_, _"kal band"_, _"Sun
 - **who owes what** (running khata, payments, reversals),
 - a searchable log with reference codes (e.g. `DH-1009`).
 
-> **Live demo:** [https://dabba-hisaab.vercel.app](https://dabba-hisaab.vercel.app) — open on Chrome/Edge, allow the mic, no login needed.
+> **Live demo:** [https://dabba-hisaab.vercel.app](https://dabba-hisaab.vercel.app) - open on Chrome/Edge, allow the mic, no login needed.
 > **Code:** [https://github.com/powerxranger/dabba-hisaab](https://github.com/powerxranger/dabba-hisaab)
-> **Video:** optional — the working live link above is the demo. A short real-person recording can be added later.
+> **Video:** optional - the working live link above is the demo. A short real-person recording can be added later.
 > **Everything in one page (submission hub):** [SUBMISSION.md](SUBMISSION.md)
 > **Short submission note:** [NOTES.md](NOTES.md)
 > **Prompt / language notes:** [docs/PROMPT.md](docs/PROMPT.md)
@@ -59,7 +59,7 @@ After confirmation the student-facing receipt-like card shows `DH-1009`, the das
 
 ## Run it locally
 
-**Requirements:** Node.js **22.5 or newer** (uses the built-in `node:sqlite`; no native database add-on) and Chrome or Edge for voice. No API keys are required — the built-in Hinglish rule parser handles the core workflow.
+**Requirements:** Node.js **22.5 or newer** (uses the built-in `node:sqlite`; no native database add-on) and Chrome or Edge for voice. No API keys are required - the built-in Hinglish rule parser handles the core workflow.
 
 ```bash
 npm install
@@ -88,7 +88,7 @@ node scripts/ui-flow.mjs
 
 **Voice input:** tap the orange mic, speak, then pause (or tap the mic again to stop). Chrome/Edge use the browser's speech recognition; on a laptop use headphones so the agent's voice isn't captured again. Microphone permission requires `localhost` or HTTPS. If speech recognition is unavailable, slow or noisy, the text box beside the mic uses exactly the same server flow.
 
-**Privacy:** the app stores only the customer/ledger data and the current session's draft state — it does not record or upload audio, and it does not keep the conversation transcript. In Chrome/Edge the browser's own speech service processes the microphone audio (and, when an LLM key is configured, the transcript text goes to that provider). For real customer data, add consent, access control and a retention policy first.
+**Privacy:** the app stores only the customer/ledger data and the current session's draft state - it does not record or upload audio, and it does not keep the conversation transcript. In Chrome/Edge the browser's own speech service processes the microphone audio (and, when an LLM key is configured, the transcript text goes to that provider). For real customer data, add consent, access control and a retention policy first.
 
 **Demo data:** the SQLite file at `data/dabba.sqlite` is created and seeded on first run with 8 customers, sample offs/extras and three old payments (relative to the first-run date). Use **Reset demo** to restore it.
 
@@ -101,8 +101,8 @@ Copy `.env.example` to `.env` if you need to change anything:
 | `PORT` | `8787` | HTTP server port |
 | `DATABASE_PATH` | `./data/dabba.sqlite` | SQLite file |
 | `LLM_PROVIDER` | auto | `local` forces rules; `openai` or `gemini` picks that provider when its key exists |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | —, `gpt-4o-mini` | Optional LLM interpretation |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | —, `gemini-2.5-flash` | Optional LLM interpretation |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | none; model defaults to `gpt-4o-mini` | Optional LLM interpretation |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | none; model defaults to `gemini-2.5-flash` | Optional LLM interpretation |
 
 The LLM is **only an utterance-to-JSON interpreter**; it never computes totals or writes to the database. See [docs/PROMPT.md](docs/PROMPT.md) for the prompt, rules, mapping and fallbacks.
 
@@ -214,9 +214,9 @@ Dockerfile, render.yaml, .env.example
 
 ## Deployment notes
 
-**Current live deployment — Vercel.** The React app is static on Vercel's CDN; each `/api/*` route is a Node function. Because Vercel functions have no shared disk, the function deployment loads the newest SQLite snapshot from a private **Vercel Blob** store (`ledger/*.sqlite`), runs the same domain/conversation code on `sql.js` (SQLite WASM), and — before responding to any mutating endpoint — writes a new immutable snapshot and deletes old ones. Blob access is server-side only (`BLOB_READ_WRITE_TOKEN` + OIDC in Vercel env). This is a single-operator store: two people writing at the exact same moment can overwrite each other (last snapshot wins); a real multi-user pilot needs a transactional hosted database. The live demo has no auth, so treat it as a shared demo.
+**Current live deployment - Vercel.** The React app is static on Vercel's CDN; each `/api/*` route is a Node function. Because Vercel functions have no shared disk, the function deployment loads the newest SQLite snapshot from a private **Vercel Blob** store (`ledger/*.sqlite`), runs the same domain/conversation code on `sql.js` (SQLite WASM), and - before responding to any mutating endpoint - writes a new immutable snapshot and deletes old ones. Blob access is server-side only (`BLOB_READ_WRITE_TOKEN` + OIDC in Vercel env). This is a single-operator store: two people writing at the exact same moment can overwrite each other (last snapshot wins); a real multi-user pilot needs a transactional hosted database. The live demo has no auth, so treat it as a shared demo.
 
-**Single-process / Docker.** `Dockerfile` builds the app and serves API + static files on port `8787` using local `node:sqlite` at `/app/data/dabba.sqlite`; `render.yaml` is an optional Render blueprint. On an ephemeral filesystem, data (including sessions mid-confirmation) resets on restart/redeploy — mount a persistent disk at `/app/data`, or swap the `server/db.ts` adapter for a hosted database, before using it for real. No secrets are baked into the image; optional provider keys come from environment variables.
+**Single-process / Docker.** `Dockerfile` builds the app and serves API + static files on port `8787` using local `node:sqlite` at `/app/data/dabba.sqlite`; `render.yaml` is an optional Render blueprint. On an ephemeral filesystem, data (including sessions mid-confirmation) resets on restart/redeploy - mount a persistent disk at `/app/data`, or swap the `server/db.ts` adapter for a hosted database, before using it for real. No secrets are baked into the image; optional provider keys come from environment variables.
 
 ## AI tools and credits
 
